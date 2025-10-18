@@ -1,0 +1,172 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../generated/client"
+  binaryTargets = ["native", "windows", "debian-openssl-1.1.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 Int                 @id @default(autoincrement())
+  email              String              @unique
+  username           String              @unique
+  firstName          String?
+  lastName           String?
+  kycTierLevel       TierLevelType       @default(TIER_0)
+  status             StatusType          @default(ACTIVE)
+  password           String
+  devices            Device[]
+  lockExpiry         DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  emailVerifiedAt    DateTime?
+  transactionHash    String?
+  quidaxId           String?             @unique
+  OTP                OTP[]
+  roleId             Int?
+  role               Role?               @relation(fields: [roleId], references: [id])
+  wallets            Wallet[]
+  Transaction        Transaction[]
+  KycFinalSubmission KycFinalSubmission?
+}
+
+model Role {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  permissions String[]
+  User        User[]
+}
+
+model Device {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  deviceInfo String
+  lastLogin  DateTime @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Wallet {
+  id        Int            @id @default(autoincrement())
+  userId    Int
+  walletId  String         @unique
+  provider  WalletProvider @default(QUIDAX)
+  type      WalletType     @default(CRYPTO)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  user      User           @relation(fields: [userId], references: [id])
+}
+
+model Transaction {
+  id          Int                   @id @default(autoincrement())
+  userId      Int
+  amount      Float
+  amountInUsd Float?
+  description String?
+  metadata    Json?
+  wallet      TransactionWalletType @default(CRYPTO)
+  type        TransactionType       @default(DEPOSIT)
+  status      TransactionStatus     @default(PENDING)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  currency    String
+  user        User                  @relation(fields: [userId], references: [id])
+  trxId       String?               @unique
+}
+
+model KycFinalSubmission {
+  id             Int       @id @default(autoincrement())
+  userId         Int       @unique
+  user           User      @relation(fields: [userId], references: [id])
+  submissionFile String
+  status         KycStatus @default(PENDING)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model OTP {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  code      String
+  type      OTPType  @default(EMAIL)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model AppSettings {
+  id            Int      @id @default(autoincrement())
+  sellBenchmark Float    @default(0)
+  buyBenchmark  Float    @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+enum TransactionWalletType {
+  CRYPTO
+  FIAT
+  GIFTCARD
+}
+
+enum OTPType {
+  EMAIL
+  PASSWORD
+}
+
+enum TierLevelType {
+  TIER_0
+  TIER_1
+  TIER_2
+  TIER_3
+  TIER_4
+}
+
+enum KycStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum StatusType {
+  ACTIVE
+  SUSPENDED
+}
+
+enum WalletProvider {
+  QUIDAX
+  PROVIDUS
+}
+
+enum WalletType {
+  BANK
+  CRYPTO
+}
+
+enum TransactionStatus {
+  PENDING
+  STALE
+  COMPLETED
+  FAILED
+  REVERSED
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  TRANSFER
+  PAYMENT
+  CHARGEBACK
+  REFUND
+  OTHER
+  SWAP
+}
